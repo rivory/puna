@@ -70,6 +70,26 @@ For one-shot work without history, `model.Generate(ctx, prompt, opts)` streams a
 
 A `Model` is shared and safe for concurrent use; create one `Chat` per conversation. A `Chat` owns a native context and returns `ErrBusy` if used from two goroutines at once. Close chats before (or let `Model.Close` close them for) the model they came from. Breaking out of the `for` loop or cancelling the context stops generation and keeps the partial reply in the transcript.
 
+### Structured output
+
+Constrain the model so its reply can only be valid text for a grammar. Give a JSON Schema, a GBNF grammar, or the generic JSON grammar:
+
+```go
+schema := `{"type":"object","properties":{"name":{"type":"string"},"age":{"type":"integer"}},"required":["name","age"]}`
+
+text, _, err := puna.Collect(model.Generate(ctx, "A person as JSON: ",
+	puna.Options{MaxTokens: 200, JSONSchema: schema}))
+// {"name": "John", "age": 30}
+```
+
+`Options.JSONSchema`, `Options.Grammar` (with optional `GrammarRoot`) work with `Generate`, `Chat` and `Pool`; set only one of them. `grammar.FromJSONSchema` is also available on its own, and `grammar.JSON` accepts any JSON.
+
+- **Supported schema features:** `type` (also lists), `enum`, `const`, `properties` and `required` (output keeps the schema's property order), `items`, `minItems`/`maxItems`, `minLength`/`maxLength`, `anyOf`/`oneOf`, local `$ref` into `$defs` (recursive too), `additionalProperties`.
+- **Refused with `grammar.ErrUnsupported`:** `allOf`, `not`, `if`/`then`/`else`, `pattern`, `patternProperties` and external `$ref`, rather than silently producing output that breaks your schema.
+- **Accepted but not enforced:** `minimum`/`maximum`, `multipleOf`, `format`, `uniqueItems`. Validate the result if these matter.
+- **Set `MaxTokens` high enough** for the whole value: a reply cut by `MaxTokens` (`FinishLength`) can be incomplete JSON. Output is compact (at most one space between tokens).
+- Small models still produce *plausible* values, not correct ones: the grammar guarantees the shape, not the content.
+
 ### Serving many requests: `Pool`
 
 A `Chat` is one conversation. For a backend that answers many independent requests, use a `Pool`: a fixed number of workers on one shared model, with a FIFO queue in front.
@@ -157,8 +177,8 @@ Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadT
 - [x] Sampling presets, seeded runs, `ErrBusy` on concurrent use
 - [ ] Defaults from GGUF `general.sampling.*` metadata
 - [ ] Stop sequences, opt-in `<think>` reasoning chunks
-- [ ] Structured output: raw GBNF and JSON-schema strings (needs cria M13)
-- [ ] Mid-decode cancellation (needs cria M14)
+- [x] Structured output: raw GBNF and JSON Schema (`Options.Grammar` / `Options.JSONSchema`, package `grammar`)
+- [x] Mid-decode cancellation (cria abort callback)
 - [x] `cmd/puna` demo CLI (`chat`, `run`)
 - [x] Model selection: `hardware` detection, curated `catalog`, `Recommend`, resumable `fetch` and the `hardware` / `models` / `recommend` / `pull` CLI commands
 - [ ] GPU-aware recommendations (needs a cria GPU backend) and measured speed data per chip ([contribute measurements](docs/measurements.md))

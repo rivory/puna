@@ -165,6 +165,9 @@ Shared by both commands:
 | `-threads N` | library default | CPU threads for a chat session. Currently has no effect on `run`. |
 | `-stats` | off | Print a statistics line to stderr after each reply. |
 | `-v` | off | Show llama.cpp's own log output on stderr (loading details, warnings). |
+| `-schema FILE` | none | Constrain the output to a JSON Schema read from a file (see [structured output](../../README.md#structured-output)). |
+| `-grammar FILE` | none | Constrain the output with a GBNF grammar file. |
+| `-force-json` | off | Constrain the output to valid JSON. Use only one of `-schema`, `-grammar` and `-force-json`. |
 
 Only for `chat`:
 

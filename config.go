@@ -38,6 +38,19 @@ type Options struct {
 	MaxTokens int      // 0 = until end of generation or window is full
 	Sampling  Sampling // zero = Balanced
 	Seed      *uint32  // nil = random; set for deterministic runs
+
+	// Structured output. At most one of Grammar and JSONSchema may be set.
+	//
+	// Grammar is a GBNF grammar (start rule "root", or GrammarRoot): the model can only
+	// produce text the grammar accepts. Package grammar has ready-made ones.
+	// JSONSchema is a JSON Schema document, converted with grammar.FromJSONSchema: the reply is
+	// valid JSON for the schema (within what that function supports).
+	//
+	// Set MaxTokens high enough for the whole value: a reply cut by MaxTokens (FinishLength)
+	// can be incomplete JSON.
+	Grammar     string
+	GrammarRoot string
+	JSONSchema  string
 }
 
 // Sampling holds sampler parameters. Use a preset or set fields directly.
