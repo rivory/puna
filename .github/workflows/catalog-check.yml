@@ -1,0 +1,25 @@
+name: catalog-check
+
+# The model catalog pins sizes and sha256 sums of files on Hugging Face. Check that they
+# still match: weekly, on demand, and whenever the catalog or this checker changes.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "catalog/catalog.json"
+      - "internal/tools/catalogcheck/**"
+      - ".github/workflows/catalog-check.yml"
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go run ./internal/tools/catalogcheck

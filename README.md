@@ -8,6 +8,7 @@
 
 Load a `.gguf`, open a chat, range over the reply.
 
+[![CI](https://github.com/rivory/puna/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rivory/puna/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/badge/go-1.24%2B-00ADD8?logo=go&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)
@@ -161,7 +162,7 @@ Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadT
 - [x] `cmd/puna` demo CLI (`chat`, `run`)
 - [x] Model selection: `hardware` detection, curated `catalog`, `Recommend`, resumable `fetch` and the `hardware` / `models` / `recommend` / `pull` CLI commands
 - [ ] GPU-aware recommendations (needs a cria GPU backend) and measured speed data per chip ([contribute measurements](docs/measurements.md))
-- [ ] CI (Linux, macOS Intel, macOS Apple Silicon)
+- [x] CI (Linux, macOS Intel, macOS Apple Silicon) and a weekly catalog drift check
 
 ### Later
 
@@ -186,6 +187,12 @@ go test ./...
 - `SmolLM2-135M-Instruct-Q4_K_M.gguf` (105 MB, ChatML): streaming, KV prefix reuse, cancellation and the context-full policy.
 
 For local development against an unreleased cria, create an uncommitted `go.work` containing `use (. ../cria)`.
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main`, on pull requests and on manual dispatch. A `hygiene` job checks `gofmt` and that `go.mod`/`go.sum` are tidy. The `test` job fetches the test models, runs `go vet` and `go test` (with `PUNA_REQUIRE_MODELS` set, so a missing model fails instead of skipping), adds the race detector on Linux and prints the detected hardware. Pull requests run on Linux only unless they carry the `full-ci` label; `main` and manual runs use the full matrix: Linux x86_64, macOS Intel and macOS Apple Silicon. The compiled llama.cpp objects (the slow part of a cold build) and the test models are cached.
+
+[`.github/workflows/catalog-check.yml`](.github/workflows/catalog-check.yml) verifies weekly (and when the catalog changes) that every model in `catalog/catalog.json` still exists on Hugging Face with the recorded size and sha256, using `go run ./internal/tools/catalogcheck`.
 
 ## License
 
