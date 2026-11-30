@@ -69,6 +69,18 @@ For one-shot work without history, `model.Generate(ctx, prompt, opts)` streams a
 
 A `Model` is shared and safe for concurrent use; create one `Chat` per conversation. A `Chat` owns a native context and returns `ErrBusy` if used from two goroutines at once. Close chats before (or let `Model.Close` close them for) the model they came from. Breaking out of the `for` loop or cancelling the context stops generation and keeps the partial reply in the transcript.
 
+### CLI
+
+`cmd/puna` is a small tool to try a model without writing code:
+
+```sh
+go build -o puna ./cmd/puna
+./puna chat -m models/SmolLM2-135M-Instruct-Q4_K_M.gguf -system "Be brief." -stats
+./puna run  -m models/SmolLM2-135M-Instruct-Q4_K_M.gguf -max 32 -temp 0 "The capital of France is"
+```
+
+The test models are tiny and meant for checking the plumbing, not the quality of answers; see [`cmd/puna/README.md`](cmd/puna/README.md) for every command and flag.
+
 ### Configuration
 
 Zero values select defaults.
@@ -100,7 +112,8 @@ Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadT
 - [ ] Stop sequences, opt-in `<think>` reasoning chunks
 - [ ] Structured output: raw GBNF and JSON-schema strings (needs cria M13)
 - [ ] Mid-decode cancellation (needs cria M14)
-- [ ] `puna/hf` model downloader (curated catalog, cache dir, sha256 verification, progress callbacks) and `cmd/puna` demo CLI
+- [x] `cmd/puna` demo CLI (`chat`, `run`)
+- [ ] `puna/hf` model downloader (curated catalog, cache dir, sha256 verification, progress callbacks)
 - [ ] Model advisor (Go API + CLI): detect RAM/CPU/GPU, read GGUF metadata, recommend models and context size
 - [ ] CI (Linux, macOS Intel, macOS Apple Silicon)
 
@@ -116,14 +129,15 @@ Training, remote inference, and anything that needs more than the cria surface.
 
 ## Testing
 
-Tests use small GGUF models. They are looked up in `../cria/models` by default; set `PUNA_MODELS` to use another folder. Tests are skipped when a model is missing.
+Tests need small GGUF models in `./models` (gitignored, never committed; downloads are checked against pinned sha256 sums). Set `PUNA_MODELS` to use another folder. Tests are skipped when a model is missing.
+
+```sh
+scripts/fetch-test-models.sh --all    # stories260K (1.2 MB) + SmolLM2 (105 MB)
+go test ./...
+```
 
 - `stories260K-f32.gguf` (1.2 MB, no chat template): checks that a missing template is an error.
 - `SmolLM2-135M-Instruct-Q4_K_M.gguf` (105 MB, ChatML): streaming, KV prefix reuse, cancellation and the context-full policy.
-
-```sh
-go test ./...
-```
 
 For local development against an unreleased cria, create an uncommitted `go.work` containing `use (. ../cria)`.
 
