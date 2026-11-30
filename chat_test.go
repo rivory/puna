@@ -15,6 +15,9 @@ func testModel(t *testing.T, name string) *Model {
 	}
 	path := dir + "/" + name
 	if _, err := os.Stat(path); err != nil {
+		if os.Getenv("PUNA_REQUIRE_MODELS") != "" {
+			t.Fatalf("model %s not found and PUNA_REQUIRE_MODELS is set", path)
+		}
 		t.Skipf("model %s not found (run scripts/fetch-test-models.sh --all, or set PUNA_MODELS)", path)
 	}
 	m, err := Load(path, ModelConfig{})
