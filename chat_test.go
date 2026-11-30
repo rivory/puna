@@ -121,3 +121,27 @@ func TestCancelKeepsPartial(t *testing.T) {
 		t.Fatal("partial reply not kept")
 	}
 }
+
+func TestGenerateStateless(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	seed := uint32(7)
+	o := Options{MaxTokens: 8, Seed: &seed}
+	a, last, err := Collect(m.Generate(context.Background(), "The capital of France is", o))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a == "" || last.Usage.CompletionTokens == 0 || !last.Done {
+		t.Fatalf("bad result %q %+v", a, last)
+	}
+	b, _, err := Collect(m.Generate(context.Background(), "The capital of France is", o))
+	if err != nil || a != b {
+		t.Fatalf("seeded runs differ: %q vs %q (%v)", a, b, err)
+	}
+}
+
+func TestGenerateErrors(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	if _, _, err := Collect(m.Generate(context.Background(), "")); !errors.Is(err, ErrEmptyPrompt) {
+		t.Fatalf("err = %v, want ErrEmptyPrompt", err)
+	}
+}
