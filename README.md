@@ -88,6 +88,32 @@ text, _, err := puna.Collect(pool.Generate(r.Context(), prompt))
 - **Cheap shared prefixes:** an idle worker is chosen by longest shared prompt prefix, so a repeated system prompt reuses the KV cache. `Usage.Queued` reports the wait time.
 - `pool.Stats()` returns workers, busy and waiting counts. `pool.Close()` rejects queued requests with `ErrClosed` and waits for the ones in flight.
 
+### Choosing and downloading a model
+
+Three small, standard-library-only packages help an application pick and fetch a model; none of them is imported by the core, so scripts that only call `Generate` do not pay for them.
+
+| Package | What it does |
+|---|---|
+| `puna/hardware` | `hardware.Detect()` reports chip, cores, memory (and how much is usable) and an estimate of memory bandwidth. |
+| `puna/catalog` | A curated, embedded JSON list of models with checked sizes, sha256 sums and licenses (`catalog.Default()`, or `catalog.Load` for your own list), and `Recommend(hw, constraints)` which ranks them for a machine. |
+| `puna/fetch` | `fetch.Download` saves a file with resume, sha256 verification, progress callbacks and atomic rename; `fetch.CacheDir()` is the default location. |
+
+```go
+hw, _ := hardware.Detect()
+recs := catalog.Default().Recommend(hw, catalog.Constraints{Tag: "chat", CommercialOnly: true})
+best := recs[0].Entry
+path, err := fetch.Download(ctx, best.URL, cacheDir, best.File, fetch.Options{
+	SHA256:   best.SHA256,
+	Progress: func(done, total int64) { /* update your UI */ },
+})
+```
+
+Recommendations weigh memory (weights plus KV cache for your context size plus overhead against the usable memory) and estimated speed. Token generation is limited by memory bandwidth, so speed is estimated as bandwidth divided by model size. **These speed numbers are provisional**: the bandwidth table is nominal vendor data and the CPU path is assumed to reach half of it. They have been checked on one machine only: a 2019 MacBook Pro 16" (Intel Core i7-9750H, 6 cores, 32 GB RAM, macOS, CPU backend). There, Llama 3.2 1B Q4_K_M was estimated at 22 tok/s and measured 27.8, and Llama 3.2 3B Q4_K_M was estimated at 9 and measured 11.2. puna runs on the CPU only for now; Apple Silicon will get much faster once cria has a Metal backend.
+
+**Help us calibrate it:** if you can run `puna bench` on your hardware (Apple Silicon, AMD, ARM, servers and anything with a lot of memory bandwidth are the most valuable), please share the result. [`docs/measurements.md`](docs/measurements.md) explains how, and holds the table of results.
+
+The CLI exposes the same flow: `puna hardware`, `puna models`, `puna recommend`, `puna pull` (see [`cmd/puna/README.md`](cmd/puna/README.md)).
+
 ### CLI
 
 `cmd/puna` is a small tool to try a model without writing code:
@@ -133,8 +159,8 @@ Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadT
 - [ ] Structured output: raw GBNF and JSON-schema strings (needs cria M13)
 - [ ] Mid-decode cancellation (needs cria M14)
 - [x] `cmd/puna` demo CLI (`chat`, `run`)
-- [ ] `puna/hf` model downloader (curated catalog, cache dir, sha256 verification, progress callbacks)
-- [ ] Model advisor (Go API + CLI): detect RAM/CPU/GPU, read GGUF metadata, recommend models and context size
+- [x] Model selection: `hardware` detection, curated `catalog`, `Recommend`, resumable `fetch` and the `hardware` / `models` / `recommend` / `pull` CLI commands
+- [ ] GPU-aware recommendations (needs a cria GPU backend) and measured speed data per chip ([contribute measurements](docs/measurements.md))
 - [ ] CI (Linux, macOS Intel, macOS Apple Silicon)
 
 ### Later

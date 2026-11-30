@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "smollm2-135m-instruct",
+      "name": "SmolLM2 135M Instruct",
+      "family": "SmolLM2",
+      "paramsB": 0.135,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "tiny",
+        "test"
+      ],
+      "license": "Apache-2.0",
+      "commercial": true,
+      "contextTrain": 8192,
+      "kvBytesPerToken": 23040,
+      "sizeBytes": 105454432,
+      "url": "https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "sha256": "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d",
+      "file": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+      "notes": "Tiny model for checking that things work; not for judging answer quality."
+    },
+    {
+      "id": "llama-3.2-1b-instruct",
+      "name": "Llama 3.2 1B Instruct",
+      "family": "Llama 3.2",
+      "paramsB": 1.24,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "tiny"
+      ],
+      "license": "Llama 3.2 Community License",
+      "commercial": true,
+      "contextTrain": 131072,
+      "kvBytesPerToken": 32768,
+      "sizeBytes": 807694464,
+      "url": "https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+      "sha256": "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83",
+      "file": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+      "notes": "Commercial use allowed under the Llama community license terms (attribution, acceptable use policy, user-count threshold)."
+    },
+    {
+      "id": "llama-3.2-3b-instruct",
+      "name": "Llama 3.2 3B Instruct",
+      "family": "Llama 3.2",
+      "paramsB": 3.21,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "small"
+      ],
+      "license": "Llama 3.2 Community License",
+      "commercial": true,
+      "contextTrain": 131072,
+      "kvBytesPerToken": 114688,
+      "sizeBytes": 2019377696,
+      "url": "https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "sha256": "6c1a2b41161032677be168d354123594c0e6e67d2b9227c84f296ad037c728ff",
+      "file": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+      "notes": "Commercial use allowed under the Llama community license terms."
+    },
+    {
+      "id": "phi-3.5-mini-instruct",
+      "name": "Phi 3.5 Mini Instruct",
+      "family": "Phi",
+      "paramsB": 3.82,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "small"
+      ],
+      "license": "MIT",
+      "commercial": true,
+      "contextTrain": 131072,
+      "kvBytesPerToken": 393216,
+      "sizeBytes": 2393232672,
+      "url": "https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf",
+      "sha256": "e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5",
+      "file": "Phi-3.5-mini-instruct-Q4_K_M.gguf",
+      "notes": "Large KV cache per token (no grouped-query attention): long contexts cost a lot of memory."
+    },
+    {
+      "id": "qwen2.5-7b-instruct",
+      "name": "Qwen2.5 7B Instruct",
+      "family": "Qwen2.5",
+      "paramsB": 7.62,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "medium"
+      ],
+      "license": "Apache-2.0",
+      "commercial": true,
+      "contextTrain": 32768,
+      "kvBytesPerToken": 57344,
+      "sizeBytes": 4683074240,
+      "url": "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+      "sha256": "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423",
+      "file": "Qwen2.5-7B-Instruct-Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen2.5-coder-7b-instruct",
+      "name": "Qwen2.5 Coder 7B Instruct",
+      "family": "Qwen2.5 Coder",
+      "paramsB": 7.62,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "coder",
+        "medium"
+      ],
+      "license": "Apache-2.0",
+      "commercial": true,
+      "contextTrain": 32768,
+      "kvBytesPerToken": 57344,
+      "sizeBytes": 4683074336,
+      "url": "https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf",
+      "sha256": "1664fccab734674a50763490a8c6931b70e3f2f8ec10031b54806d30e5f956b6",
+      "file": "Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf",
+      "notes": "Tuned for code and SQL-style tasks."
+    },
+    {
+      "id": "llama-3.1-8b-instruct",
+      "name": "Llama 3.1 8B Instruct",
+      "family": "Llama 3.1",
+      "paramsB": 8.03,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "medium"
+      ],
+      "license": "Llama 3.1 Community License",
+      "commercial": true,
+      "contextTrain": 131072,
+      "kvBytesPerToken": 131072,
+      "sizeBytes": 4920739232,
+      "url": "https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/resolve/main/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "sha256": "7b064f5842bf9532c91456deda288a1b672397a54fa729aa665952863033557c",
+      "file": "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+      "notes": "Commercial use allowed under the Llama community license terms."
+    },
+    {
+      "id": "gemma-2-9b-it",
+      "name": "Gemma 2 9B Instruct",
+      "family": "Gemma 2",
+      "paramsB": 9.24,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "medium"
+      ],
+      "license": "Gemma Terms of Use",
+      "commercial": true,
+      "contextTrain": 8192,
+      "kvBytesPerToken": 344064,
+      "sizeBytes": 5761057728,
+      "url": "https://huggingface.co/bartowski/gemma-2-9b-it-GGUF/resolve/main/gemma-2-9b-it-Q4_K_M.gguf",
+      "sha256": "13b2a7b4115bbd0900162edcebe476da1ba1fc24e718e8b40d32f6e300f56dfe",
+      "file": "gemma-2-9b-it-Q4_K_M.gguf",
+      "notes": "Commercial use allowed under the Gemma terms and prohibited use policy. No system role in its chat template."
+    },
+    {
+      "id": "qwen2.5-14b-instruct",
+      "name": "Qwen2.5 14B Instruct",
+      "family": "Qwen2.5",
+      "paramsB": 14.77,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "large"
+      ],
+      "license": "Apache-2.0",
+      "commercial": true,
+      "contextTrain": 32768,
+      "kvBytesPerToken": 196608,
+      "sizeBytes": 8988110976,
+      "url": "https://huggingface.co/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/main/Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+      "sha256": "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+      "file": "Qwen2.5-14B-Instruct-Q4_K_M.gguf"
+    },
+    {
+      "id": "qwen2.5-32b-instruct",
+      "name": "Qwen2.5 32B Instruct",
+      "family": "Qwen2.5",
+      "paramsB": 32.76,
+      "quant": "Q4_K_M",
+      "tags": [
+        "chat",
+        "large",
+        "server"
+      ],
+      "license": "Apache-2.0",
+      "commercial": true,
+      "contextTrain": 32768,
+      "kvBytesPerToken": 262144,
+      "sizeBytes": 19851336576,
+      "url": "https://huggingface.co/bartowski/Qwen2.5-32B-Instruct-GGUF/resolve/main/Qwen2.5-32B-Instruct-Q4_K_M.gguf",
+      "sha256": "2e5f6daea180dbc59f65a40641e94d3973b5dbaa32b3c0acf54647fa874e519e",
+      "file": "Qwen2.5-32B-Instruct-Q4_K_M.gguf"
+    }
+  ]
+}

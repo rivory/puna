@@ -24,6 +24,11 @@ const usage = `usage: puna <command> [flags]
 commands:
   chat   interactive chat with a model
   run    one-shot completion of a prompt (argument or stdin)
+  hardware   show the detected machine and its memory bandwidth estimate
+  models     list the curated model catalog
+  recommend  rank catalog models for this machine
+  pull       download a catalog model (resumable, sha256-verified)
+  bench      measure generation speed on this machine (for docs/measurements.md)
 
 run "puna <command> -h" for flags.`
 
@@ -38,6 +43,16 @@ func main() {
 		err = chatCmd(os.Args[2:])
 	case "run":
 		err = runCmd(os.Args[2:])
+	case "hardware":
+		err = hardwareCmd(os.Args[2:])
+	case "models":
+		err = modelsCmd(os.Args[2:])
+	case "recommend":
+		err = recommendCmd(os.Args[2:])
+	case "pull":
+		err = pullCmd(os.Args[2:])
+	case "bench":
+		err = benchCmd(os.Args[2:])
 	case "-h", "--help", "help":
 		fmt.Println(usage)
 		return
