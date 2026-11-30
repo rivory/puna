@@ -8,13 +8,20 @@ import (
 	"github.com/rivory/cria"
 )
 
+// resource is something created from a Model that Model.Close must close first: a *Chat or
+// a *Pool. The unexported method keeps the set closed to this package.
+type resource interface {
+	Close() error
+	isModelResource()
+}
+
 // Model is a loaded GGUF model. It is safe for concurrent use; create one Chat per conversation.
 type Model struct {
 	m      *cria.Model
 	vocab  *cria.Vocab
 	log    *slog.Logger
 	mu     sync.Mutex
-	chats  map[*Chat]struct{}
+	open   map[resource]struct{} // chats and pools, closed with the model
 	closed bool
 }
 
@@ -39,7 +46,7 @@ func Load(path string, cfg ModelConfig) (*Model, error) {
 		cm.Close()
 		return nil, fmt.Errorf("puna: vocab: %w", err)
 	}
-	return &Model{m: cm, vocab: v, log: log, chats: map[*Chat]struct{}{}}, nil
+	return &Model{m: cm, vocab: v, log: log, open: map[resource]struct{}{}}, nil
 }
 
 // Cria returns the underlying cria model. Unstable escape hatch: its API may change
@@ -49,7 +56,7 @@ func (m *Model) Cria() *cria.Model { return m.m }
 // Desc is a short description of the model (architecture, size, quantization).
 func (m *Model) Desc() string { return m.m.Desc() }
 
-// Close closes all open chats and frees the model.
+// Close closes all open chats and pools and frees the model.
 func (m *Model) Close() error {
 	m.mu.Lock()
 	if m.closed {
@@ -57,8 +64,8 @@ func (m *Model) Close() error {
 		return nil
 	}
 	m.closed = true
-	chats := make([]*Chat, 0, len(m.chats))
-	for c := range m.chats {
+	chats := make([]resource, 0, len(m.open))
+	for c := range m.open {
 		chats = append(chats, c)
 	}
 	m.mu.Unlock()
