@@ -45,5 +45,8 @@ Columns: date, machine, chip, OS, physical cores, RAM, model (file size), measur
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-11-30 | MacBookPro16,1 | Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz | darwin 26.6.2/amd64 | 6 | 32 GB | Llama-3.2-1B-Instruct-Q4_K_M.gguf (0.8 GB) | 27.8 (26.1-29.4) | 22 | 160 | e911508+dirty | v0.1.0 |
 | 2026-11-30 | MacBookPro16,1 | Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz | darwin 26.6.2/amd64 | 6 | 32 GB | Llama-3.2-3B-Instruct-Q4_K_M.gguf (1.9 GB) | 11.2 (11.2-11.6) | 9 | 420 | e911508+dirty | v0.1.0 |
+| 2026-11-30 | Mac17,9 | Apple M5 Pro | darwin 26.7.1/arm64 | 15 | 24 GB | Llama-3.2-1B-Instruct-Q4_K_M.gguf (0.8 GB) | 102.7 (98.9-105.7) | 62 | 76 | 8ebcaac | v0.3.0 |
+| 2026-11-30 | Mac17,9 | Apple M5 Pro | darwin 26.7.1/arm64 | 15 | 24 GB | Llama-3.2-3B-Instruct-Q4_K_M.gguf (1.9 GB) | 40.7 (37.8-41.9) | 25 | 219 | 8ebcaac | v0.3.0 |
+| 2026-11-30 | Mac17,9 | Apple M5 Pro | darwin 26.7.1/arm64 | 15 | 24 GB | Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf (4.6 GB) | 16.1 (12.0-16.5) | 10 | 575 | 8ebcaac | v0.3.0 |
 
 So far the estimate is about 20-25% below the measurement on this one machine (22 vs 27.8 and 9 vs 11.2 tok/s), which is the safe direction for a recommendation. One machine says nothing about the others.
