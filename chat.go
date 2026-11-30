@@ -8,8 +8,6 @@ import (
 	"iter"
 	"sync"
 	"time"
-
-	"github.com/rivory/cria"
 )
 
 const defaultCtx = 4096
@@ -44,9 +42,11 @@ func (m *Model) NewChat(cfg ChatConfig) (*Chat, error) {
 	if cfg.System != "" {
 		c.msgs = append(c.msgs, System(cfg.System))
 	}
-	m.chats[c] = struct{}{}
+	m.open[c] = struct{}{}
 	return c, nil
 }
+
+func (*Chat) isModelResource() {}
 
 // Messages returns a copy of the transcript.
 func (c *Chat) Messages() []Message {
@@ -107,7 +107,7 @@ func (c *Chat) Close() error {
 	c.closed = true
 	c.mu.Unlock()
 	c.model.mu.Lock()
-	delete(c.model.chats, c)
+	delete(c.model.open, c)
 	c.model.mu.Unlock()
 	return c.engine.close()
 }
@@ -139,41 +139,11 @@ func (c *Chat) generate(ctx context.Context, content string, o Options, yield fu
 		return
 	}
 	msgs := append(append([]Message(nil), c.msgs...), User(content))
-	toks, msgs, err := c.fit(msgs, o.MaxTokens)
+	toks, msgs, err := c.model.fit(promptSpec{c.cfg.Template, c.cfg.TemplateFunc, c.cfg.Window}, msgs, o.MaxTokens, c.nCtx)
 	if err != nil {
 		yield(Chunk{}, err)
 		return
 	}
 	reply := c.run(ctx, start, toks, o, yield)
 	c.msgs = append(msgs, Assistant(reply))
-}
-
-// fit renders and tokenizes msgs, applying the window policy.
-func (c *Chat) fit(msgs []Message, maxTokens int) ([]cria.Token, []Message, error) {
-	reserve := max(maxTokens, 1)
-	for {
-		prompt, err := c.render(msgs)
-		if err != nil {
-			return nil, nil, err
-		}
-		toks, err := c.model.vocab.Tokenize(prompt, c.model.vocab.AddBOS(), true)
-		if err != nil {
-			return nil, nil, fmt.Errorf("puna: tokenize: %w", err)
-		}
-		if len(toks)+reserve <= c.nCtx {
-			return toks, msgs, nil
-		}
-		if c.cfg.Window != WindowDropOldest {
-			return nil, nil, ErrContextFull
-		}
-		// drop the oldest non-system message (keep the final user message)
-		i := 0
-		if msgs[0].Role == RoleSystem {
-			i = 1
-		}
-		if i >= len(msgs)-1 {
-			return nil, nil, ErrContextFull
-		}
-		msgs = append(msgs[:i:i], msgs[i+1:]...)
-	}
 }

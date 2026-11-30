@@ -69,6 +69,25 @@ For one-shot work without history, `model.Generate(ctx, prompt, opts)` streams a
 
 A `Model` is shared and safe for concurrent use; create one `Chat` per conversation. A `Chat` owns a native context and returns `ErrBusy` if used from two goroutines at once. Close chats before (or let `Model.Close` close them for) the model they came from. Breaking out of the `for` loop or cancelling the context stops generation and keeps the partial reply in the transcript.
 
+### Serving many requests: `Pool`
+
+A `Chat` is one conversation. For a backend that answers many independent requests, use a `Pool`: a fixed number of workers on one shared model, with a FIFO queue in front.
+
+```go
+pool, _ := model.NewPool(puna.PoolConfig{Size: 2, QueueSize: 16})
+defer pool.Close()
+
+// stateless: send the whole conversation each time
+for chunk, err := range pool.Chat(r.Context(), msgs) { ... }
+// or a raw completion
+text, _, err := puna.Collect(pool.Generate(r.Context(), prompt))
+```
+
+- **Bounded memory and CPU:** each worker owns a native context and KV cache, so `Size` is your concurrency limit. Threads are split across workers by default.
+- **Backpressure:** when all workers are busy, requests wait in a FIFO queue (`QueueSize`, default `2*Size`); beyond that they fail fast with `ErrQueueFull`, which maps naturally to HTTP 503. A request's context cancels both its wait and its generation.
+- **Cheap shared prefixes:** an idle worker is chosen by longest shared prompt prefix, so a repeated system prompt reuses the KV cache. `Usage.Queued` reports the wait time.
+- `pool.Stats()` returns workers, busy and waiting counts. `pool.Close()` rejects queued requests with `ErrClosed` and waits for the ones in flight.
+
 ### CLI
 
 `cmd/puna` is a small tool to try a model without writing code:
@@ -103,6 +122,7 @@ Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadT
 
 - [x] `Load` for local `.gguf` files, `Model.Cria()` escape hatch
 - [x] Stateless `Model.Generate` and a shared engine behind it and `Chat`
+- [x] `Pool` for concurrent stateless requests (bounded workers, queue, prefix-aware)
 - [x] Streaming chat as `iter.Seq2`, `Collect`, `Usage`
 - [x] Chat templates from the model, with explicit overrides
 - [x] KV cache reuse within a session, transcript save/load

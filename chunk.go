@@ -29,6 +29,7 @@ type Usage struct {
 	PromptTokens     int // tokens in the prompt (including reused ones)
 	CachedTokens     int // prompt tokens served from the KV cache
 	CompletionTokens int
+	Queued           time.Duration // time spent waiting for a free Pool worker (0 outside a Pool)
 	TimeToFirstToken time.Duration
 	Duration         time.Duration
 }
