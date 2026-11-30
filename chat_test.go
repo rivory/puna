@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"testing"
+	"time"
 )
 
 func testModel(t *testing.T, name string) *Model {
@@ -146,5 +147,45 @@ func TestGenerateErrors(t *testing.T) {
 	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
 	if _, _, err := Collect(m.Generate(context.Background(), "")); !errors.Is(err, ErrEmptyPrompt) {
 		t.Fatalf("err = %v, want ErrEmptyPrompt", err)
+	}
+}
+
+func TestCancelMidPromptDecode(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	c, err := m.NewChat(ChatConfig{ContextSize: 2048, Options: Options{MaxTokens: 4}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	long := ""
+	for range 1000 {
+		long += "word "
+	}
+	// How long does the uncancelled prompt take?
+	t0 := time.Now()
+	if _, _, err := Collect(c.Send(context.Background(), long)); err != nil {
+		t.Fatal(err)
+	}
+	full := time.Since(t0)
+
+	c2, _ := m.NewChat(ChatConfig{ContextSize: 2048, Options: Options{MaxTokens: 4}})
+	defer c2.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), full/10)
+	defer cancel()
+	t0 = time.Now()
+	_, last, err := Collect(c2.Send(ctx, long))
+	got := time.Since(t0)
+	if err != nil {
+		t.Fatalf("cancelled send returned error %v", err)
+	}
+	if last.Finish != FinishCancelled {
+		t.Fatalf("finish = %q, want %q (full prompt took %s, cancelled run %s)", last.Finish, FinishCancelled, full, got)
+	}
+	if got > full/2 {
+		t.Fatalf("cancel was not prompt: %s of %s", got, full)
+	}
+	// the chat is still usable afterwards
+	if _, _, err := Collect(c2.Send(context.Background(), "Say hi.")); err != nil {
+		t.Fatalf("chat unusable after cancel: %v", err)
 	}
 }

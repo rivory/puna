@@ -4,6 +4,8 @@ github.com/pmezard/go-difflib v1.0.0 h1:4DBwDE0NGyQoBHbLQYPwSUPoCMWR5BEzIk/f1lZb
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
 github.com/rivory/cria v0.1.0 h1:8M2MDjmGeqp3K6OsBtYqJDaXA1VeX+XHvHPoG9iTTyI=
 github.com/rivory/cria v0.1.0/go.mod h1:O00CNCnGCTHug9nkMsT10HlmhUgbT7sFV2DrKZwUILk=
+github.com/rivory/cria v0.3.0 h1:RU+micwyJnwPeCmdtC87S1d21/27Cu1BtxLxsMG/jWM=
+github.com/rivory/cria v0.3.0/go.mod h1:O00CNCnGCTHug9nkMsT10HlmhUgbT7sFV2DrKZwUILk=
 github.com/stretchr/testify v1.11.1 h1:7s2iGBzp5EwR7/aIZr8ao5+dra3wiQyKjjFuvgVKu7U=
 github.com/stretchr/testify v1.11.1/go.mod h1:wZwfW3scLgRK+23gO65QZefKpKQRnfz6sD981Nm4B6U=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=

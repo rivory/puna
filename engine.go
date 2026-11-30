@@ -2,6 +2,7 @@ package puna
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"unicode/utf8"
@@ -64,6 +65,12 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 	}
 	defer smp.Close()
 
+	// Let llama.cpp stop mid-decode (long prompts, slow models) as soon as ctx is cancelled.
+	// Honored on the CPU backend; between tokens the loop below checks ctx as well.
+	if err := e.ctx.SetAbortCallback(func() bool { return ctx.Err() != nil }); err == nil {
+		defer e.ctx.SetAbortCallback(nil)
+	}
+
 	usage := Usage{PromptTokens: len(toks)}
 	// Reuse the longest common prefix of the KV cache.
 	n := 0
@@ -83,8 +90,14 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 	}
 	usage.CachedTokens = n
 	if err := e.decode(toks[n:], n); err != nil {
+		// Part of the prompt may be in the KV cache: forget everything.
 		e.cached = nil
 		e.mem.Clear(true)
+		if errors.Is(err, cria.ErrAborted) {
+			usage.Duration = time.Since(start)
+			yield(Chunk{Done: true, Finish: FinishCancelled, Usage: usage}, nil)
+			return ""
+		}
 		yield(Chunk{}, fmt.Errorf("puna: decode prompt: %w", err))
 		return ""
 	}
@@ -137,6 +150,17 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 		}
 		e.cached = append(e.cached, tok)
 		if err := e.decode([]cria.Token{tok}, len(e.cached)-1); err != nil {
+			if errors.Is(err, cria.ErrAborted) {
+				// The token was never fully decoded: drop it from the cache bookkeeping.
+				pos := len(e.cached) - 1
+				e.cached = e.cached[:pos]
+				if ok, err := e.mem.SeqRm(0, cria.Pos(pos), -1); err != nil || !ok {
+					e.mem.Clear(true)
+					e.cached = nil
+				}
+				finish = FinishCancelled
+				break
+			}
 			yield(Chunk{}, fmt.Errorf("puna: decode: %w", err))
 			stopped = true
 			break
