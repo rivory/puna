@@ -118,6 +118,39 @@ echo "def fibonacci(n):" | ./puna run -m models/SmolLM2-135M-Instruct-Q4_K_M.ggu
 
 This is the right tool for base models and for plain text continuation. For instruction-tuned models, use `chat`.
 
+### `hardware`, `models`, `recommend` and `pull`
+
+These commands help you choose and download a model. They need no model file.
+
+```sh
+./puna hardware                     # chip, cores, memory, estimated memory bandwidth
+./puna models                       # the curated catalog (add -tag coder, chat, tiny, small, medium, large, server)
+./puna recommend                    # which catalog models suit this machine, best first
+./puna recommend -ctx 16384 -tag coder -commercial
+./puna recommend -all               # also show models that are too big or too slow
+./puna pull qwen2.5-7b-instruct     # download into the puna cache and print the path
+```
+
+`recommend` ranks models by memory fit (weights plus KV cache for `-ctx`, against the usable memory) and an estimated speed (memory bandwidth divided by model size). Models estimated below `-min-tps` (default 5 tokens/s) are left out. The speeds are provisional estimates and the FIT column says whether a model is `comfortable`, `tight`, `too-big` or `too-slow`.
+
+`pull` is resumable (run the same command again after an interruption), verifies the sha256 from the catalog and only publishes the file once it is complete. It prints the final path on stdout, so it composes with the other commands:
+
+```sh
+./puna chat -m "$(./puna pull llama-3.2-3b-instruct)" -stats
+```
+
+Flags: `-dir` (default: the puna model cache under your user cache directory), `-token` or `$HF_TOKEN` for gated models, and `-url URL -file NAME [-sha256 HASH]` to download something that is not in the catalog.
+
+### `bench`
+
+Measures generation speed on this machine and prints a table row you can share. It runs one warm-up and then three measured runs of 128 tokens with greedy decoding, and compares the result with what `recommend` predicted.
+
+```sh
+./puna bench -m models/SmolLM2-135M-Instruct-Q4_K_M.gguf
+```
+
+Flags: `-runs N`, `-tokens N`, `-json` (one JSON line instead of the Markdown row), plus the shared flags. Contributing results helps calibrate the speed estimates: see [`docs/measurements.md`](../../docs/measurements.md).
+
 ## Flags
 
 Shared by both commands:
