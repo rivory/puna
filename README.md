@@ -65,6 +65,8 @@ text, last, _ := puna.Collect(chat.Send(ctx, "And another one?"))
 fmt.Println(text, last.Usage.TokensPerSecond())
 ```
 
+For one-shot work without history, `model.Generate(ctx, prompt, opts)` streams a raw completion and keeps no state.
+
 A `Model` is shared and safe for concurrent use; create one `Chat` per conversation. A `Chat` owns a native context and returns `ErrBusy` if used from two goroutines at once. Close chats before (or let `Model.Close` close them for) the model they came from. Breaking out of the `for` loop or cancelling the context stops generation and keeps the partial reply in the transcript.
 
 ### Configuration
@@ -88,6 +90,7 @@ Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadT
 ### v0.1: generation and chat (in progress)
 
 - [x] `Load` for local `.gguf` files, `Model.Cria()` escape hatch
+- [x] Stateless `Model.Generate` and a shared engine behind it and `Chat`
 - [x] Streaming chat as `iter.Seq2`, `Collect`, `Usage`
 - [x] Chat templates from the model, with explicit overrides
 - [x] KV cache reuse within a session, transcript save/load
