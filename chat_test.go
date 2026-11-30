@@ -11,11 +11,11 @@ func testModel(t *testing.T, name string) *Model {
 	t.Helper()
 	dir := os.Getenv("PUNA_MODELS")
 	if dir == "" {
-		dir = "../cria/models"
+		dir = "models"
 	}
 	path := dir + "/" + name
 	if _, err := os.Stat(path); err != nil {
-		t.Skipf("model %s not found (set PUNA_MODELS)", path)
+		t.Skipf("model %s not found (run scripts/fetch-test-models.sh --all, or set PUNA_MODELS)", path)
 	}
 	m, err := Load(path, ModelConfig{})
 	if err != nil {
