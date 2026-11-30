@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/rivory/puna"
+	"github.com/rivory/puna/grammar"
 )
 
 const usage = `usage: puna <command> [flags]
@@ -76,6 +77,9 @@ type common struct {
 	threads int
 	stats   bool
 	verbose bool
+	grammar string
+	schema  string
+	json    bool
 }
 
 func (c *common) register(fs *flag.FlagSet) {
@@ -87,6 +91,9 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.IntVar(&c.threads, "threads", 0, "CPU threads (0 = default)")
 	fs.BoolVar(&c.stats, "stats", false, "print usage statistics to stderr")
 	fs.BoolVar(&c.verbose, "v", false, "verbose llama.cpp logging to stderr")
+	fs.StringVar(&c.grammar, "grammar", "", "constrain the output with a GBNF grammar file")
+	fs.StringVar(&c.schema, "schema", "", "constrain the output to a JSON Schema file")
+	fs.BoolVar(&c.json, "force-json", false, "constrain the output to valid JSON")
 }
 
 func (c *common) load() (*puna.Model, error) {
@@ -116,6 +123,31 @@ func (c *common) options() (puna.Options, error) {
 		s.Temperature = float32(c.temp)
 	}
 	o := puna.Options{MaxTokens: c.maxTok, Sampling: s}
+	n := 0
+	for _, set := range []bool{c.grammar != "", c.schema != "", c.json} {
+		if set {
+			n++
+		}
+	}
+	if n > 1 {
+		return puna.Options{}, errors.New("use only one of -grammar, -schema and -force-json")
+	}
+	switch {
+	case c.grammar != "":
+		b, err := os.ReadFile(c.grammar)
+		if err != nil {
+			return puna.Options{}, err
+		}
+		o.Grammar = string(b)
+	case c.schema != "":
+		b, err := os.ReadFile(c.schema)
+		if err != nil {
+			return puna.Options{}, err
+		}
+		o.JSONSchema = string(b)
+	case c.json:
+		o.Grammar = grammar.JSON
+	}
 	if c.seed >= 0 {
 		sd := uint32(c.seed)
 		o.Seed = &sd

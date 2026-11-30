@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/rivory/cria"
+	"github.com/rivory/puna/grammar"
 )
 
 // engine is the shared generation core behind Model.Generate and Chat: it owns one cria
@@ -58,7 +59,7 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 		yield(Chunk{}, ErrEmptyPrompt)
 		return ""
 	}
-	smp, err := newSampler(o)
+	smp, err := newSampler(e.model.vocab, o)
 	if err != nil {
 		yield(Chunk{}, err)
 		return ""
@@ -197,10 +198,47 @@ func (e *engine) decode(toks []cria.Token, pos int) error {
 	return nil
 }
 
-func newSampler(o Options) (*cria.Sampler, error) {
+// resolveGrammar returns the GBNF text and root rule requested by the options, or "".
+func resolveGrammar(o Options) (string, string, error) {
+	if o.Grammar != "" && o.JSONSchema != "" {
+		return "", "", errors.New("puna: set only one of Options.Grammar and Options.JSONSchema")
+	}
+	root := o.GrammarRoot
+	if root == "" {
+		root = "root"
+	}
+	if o.JSONSchema != "" {
+		g, err := grammar.FromJSONSchema(o.JSONSchema)
+		if err != nil {
+			return "", "", fmt.Errorf("puna: json schema: %w", err)
+		}
+		return g, "root", nil
+	}
+	return o.Grammar, root, nil
+}
+
+// newSampler builds the sampler chain: the grammar (if any) first, so it masks tokens before
+// the other samplers choose among the rest.
+func newSampler(vocab *cria.Vocab, o Options) (*cria.Sampler, error) {
+	gram, root, err := resolveGrammar(o)
+	if err != nil {
+		return nil, err
+	}
 	chain, err := cria.NewSamplerChain(cria.DefaultSamplerChainParams())
 	if err != nil {
 		return nil, err
+	}
+	if gram != "" {
+		g, err := cria.NewGrammarSampler(vocab, gram, root)
+		if err != nil {
+			chain.Close()
+			return nil, fmt.Errorf("puna: grammar: %w", err)
+		}
+		if err := chain.Add(g); err != nil {
+			g.Close()
+			chain.Close()
+			return nil, err
+		}
 	}
 	if err := buildChain(chain, o.Sampling.orDefault(), o.Seed); err != nil {
 		return nil, err
