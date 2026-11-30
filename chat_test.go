@@ -1,0 +1,123 @@
+package puna
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+)
+
+func testModel(t *testing.T, name string) *Model {
+	t.Helper()
+	dir := os.Getenv("PUNA_MODELS")
+	if dir == "" {
+		dir = "../cria/models"
+	}
+	path := dir + "/" + name
+	if _, err := os.Stat(path); err != nil {
+		t.Skipf("model %s not found (set PUNA_MODELS)", path)
+	}
+	m, err := Load(path, ModelConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { m.Close() })
+	return m
+}
+
+func TestValidPrefix(t *testing.T) {
+	cases := []struct {
+		in   []byte
+		want int
+	}{
+		{[]byte("abc"), 3},
+		{[]byte("é"), 2},
+		{[]byte("a\xe2\x82"), 1}, // partial euro sign
+		{nil, 0},
+	}
+	for _, c := range cases {
+		if got := validPrefix(c.in); got != c.want {
+			t.Errorf("validPrefix(%q) = %d, want %d", c.in, got, c.want)
+		}
+	}
+}
+
+func TestNoTemplateErrors(t *testing.T) {
+	m := testModel(t, "stories260K-f32.gguf")
+	c, err := m.NewChat(ChatConfig{ContextSize: 256})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = Collect(c.Send(context.Background(), "hi"))
+	if !errors.Is(err, ErrNoTemplate) {
+		t.Fatalf("err = %v, want ErrNoTemplate", err)
+	}
+}
+
+func TestChatStreamAndPrefixReuse(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	seed := uint32(1)
+	c, err := m.NewChat(ChatConfig{System: "Be brief.", ContextSize: 1024,
+		Options: Options{MaxTokens: 16, Seed: &seed}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+
+	text, last, err := Collect(c.Send(context.Background(), "Say hello."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text == "" || !last.Done || last.Usage.CompletionTokens == 0 {
+		t.Fatalf("bad result: %q %+v", text, last)
+	}
+	_, last2, err := Collect(c.Send(context.Background(), "Again."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last2.Usage.CachedTokens == 0 {
+		t.Fatalf("expected KV prefix reuse, got %+v", last2.Usage)
+	}
+	if n := len(c.Messages()); n != 5 {
+		t.Fatalf("transcript has %d messages, want 5", n)
+	}
+}
+
+func TestContextFull(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	c, err := m.NewChat(ChatConfig{ContextSize: 32})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	long := ""
+	for range 2000 {
+		long += "word "
+	}
+	_, _, err = Collect(c.Send(context.Background(), long))
+	if !errors.Is(err, ErrContextFull) {
+		t.Fatalf("err = %v, want ErrContextFull", err)
+	}
+}
+
+func TestCancelKeepsPartial(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	c, _ := m.NewChat(ChatConfig{ContextSize: 512, Options: Options{MaxTokens: 50}})
+	defer c.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	n := 0
+	for ch, err := range c.Send(ctx, "Count to twenty.") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n++; n == 3 {
+			cancel()
+		}
+		_ = ch
+	}
+	msgs := c.Messages()
+	if msgs[len(msgs)-1].Role != RoleAssistant {
+		t.Fatal("partial reply not kept")
+	}
+}

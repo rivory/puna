@@ -1,0 +1,133 @@
+<div align="center">
+
+<img src="assets/puna-logo.png" width="160" alt="puna">
+
+# puna
+
+**An opinionated, higher-level Go library for running a local LLM in-process, built on [cria](https://github.com/rivory/cria).**
+
+Load a `.gguf`, open a chat, range over the reply.
+
+![Go](https://img.shields.io/badge/go-1.24%2B-00ADD8?logo=go&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey)
+![Status](https://img.shields.io/badge/status-pre--alpha-orange)
+
+</div>
+
+---
+
+## What it is
+
+puna is the layer above [cria](https://github.com/rivory/cria) (low-level Go bindings for llama.cpp). cria only mirrors `llama.h`; puna adds the decisions an application needs: chat templates, streaming, context-window management, sampling presets and usage reporting. It is aimed at **app developers embedding a local model in their own process**, not at serving models over HTTP.
+
+- **Streaming as a Go iterator.** `Chat.Send` returns an `iter.Seq2[Chunk, error]`; `puna.Collect` gathers a whole reply. Chunks are always valid UTF-8.
+- **Chat sessions.** A `Chat` keeps the transcript and reuses the KV cache between turns (longest common prefix), so follow-ups don't re-process the history.
+- **Explicit, safe defaults.** Zero-value config structs give model-aware defaults. A full context window returns `ErrContextFull` unless you opt into dropping the oldest messages. An unknown chat template is an error, never a silent ChatML fallback.
+- **Observable.** Silent by default; llama.cpp logs are routed to your `log/slog` logger. Every reply reports `Usage` (prompt, cached and completion tokens, time to first token, tokens per second).
+- **No lock-in.** `Model.Cria()` hands you the underlying cria model when you need something puna doesn't wrap (unstable by design).
+
+## Install
+
+```sh
+go get github.com/rivory/puna
+```
+
+| | |
+|---|---|
+| **Go** | 1.24+ |
+| **Toolchain** | CGO enabled, a C11 / C++17 compiler (llama.cpp is compiled through cria) |
+| **Platforms** | macOS (Intel, Apple Silicon), Linux x86_64, CPU only for now |
+| **Dependencies** | the Go standard library and cria |
+
+The first build compiles all of llama.cpp and takes several minutes; Go caches the result.
+
+## Usage
+
+The API is pre-alpha and **will change between minor versions**. A model plus a chat is the whole loop (errors elided for brevity; the compiled version lives in [`example_test.go`](example_test.go)):
+
+```go
+model, _ := puna.Load("models/SmolLM2-135M-Instruct-Q4_K_M.gguf", puna.ModelConfig{})
+defer model.Close()
+
+chat, _ := model.NewChat(puna.ChatConfig{System: "Be brief."})
+defer chat.Close()
+
+for chunk, err := range chat.Send(ctx, "Name a prime number.") {
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Print(chunk.Text)
+}
+
+// Or collect the whole reply at once.
+text, last, _ := puna.Collect(chat.Send(ctx, "And another one?"))
+fmt.Println(text, last.Usage.TokensPerSecond())
+```
+
+A `Model` is shared and safe for concurrent use; create one `Chat` per conversation. A `Chat` owns a native context and returns `ErrBusy` if used from two goroutines at once. Close chats before (or let `Model.Close` close them for) the model they came from. Breaking out of the `for` loop or cancelling the context stops generation and keeps the partial reply in the transcript.
+
+### Configuration
+
+Zero values select defaults.
+
+| `ChatConfig` field | Meaning |
+|---|---|
+| `System` | System prompt. Nothing is injected when empty. |
+| `ContextSize` | Tokens; `0` = min(model training context, 4096). |
+| `Window` | `WindowError` (default, `ErrContextFull`) or `WindowDropOldest` (keeps the system prompt). |
+| `Template` / `TemplateFunc` | Override the model's chat template with a name or Jinja string, or with a Go function. |
+| `Options` | Default per-call `Options`: `MaxTokens`, `Sampling`, `Seed`. |
+
+Sampling presets: `puna.Precise`, `puna.Balanced` (default) and `puna.Creative`, or set `Temperature`, `TopK`, `TopP` and `MinP` directly. Set `Options.Seed` for deterministic runs.
+
+Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadTranscript` (JSON).
+
+## Roadmap
+
+### v0.1: generation and chat (in progress)
+
+- [x] `Load` for local `.gguf` files, `Model.Cria()` escape hatch
+- [x] Streaming chat as `iter.Seq2`, `Collect`, `Usage`
+- [x] Chat templates from the model, with explicit overrides
+- [x] KV cache reuse within a session, transcript save/load
+- [x] Context-window policies (`ErrContextFull` / drop oldest)
+- [x] Sampling presets, seeded runs, `ErrBusy` on concurrent use
+- [ ] Defaults from GGUF `general.sampling.*` metadata
+- [ ] Stop sequences, opt-in `<think>` reasoning chunks
+- [ ] Structured output: raw GBNF and JSON-schema strings (needs cria M13)
+- [ ] Mid-decode cancellation (needs cria M14)
+- [ ] `puna/hf` model downloader (curated catalog, cache dir, sha256 verification, progress callbacks) and `cmd/puna` demo CLI
+- [ ] Model advisor (Go API + CLI): detect RAM/CPU/GPU, read GGUF metadata, recommend models and context size
+- [ ] CI (Linux, macOS Intel, macOS Apple Silicon)
+
+### Later
+
+- **v0.2:** embeddings, typed `GenerateJSON[T]` from Go structs
+- **v0.3:** tool calling
+- KV state persistence (cria M12), cross-session prefix sharing, built-in templates for popular families, an OpenAI-compatible server in a sub-package
+
+### Not planned
+
+Training, remote inference, and anything that needs more than the cria surface.
+
+## Testing
+
+Tests use small GGUF models. They are looked up in `../cria/models` by default; set `PUNA_MODELS` to use another folder. Tests are skipped when a model is missing.
+
+- `stories260K-f32.gguf` (1.2 MB, no chat template): checks that a missing template is an error.
+- `SmolLM2-135M-Instruct-Q4_K_M.gguf` (105 MB, ChatML): streaming, KV prefix reuse, cancellation and the context-full policy.
+
+```sh
+go test ./...
+```
+
+For local development against an unreleased cria, create an uncommitted `go.work` containing `use (. ../cria)`.
+
+## License
+
+puna is released under the [MIT License](LICENSE).
+
+## Acknowledgements
+
+Built on [cria](https://github.com/rivory/cria) and [llama.cpp](https://github.com/ggml-org/llama.cpp) by Georgi Gerganov and contributors (MIT).
