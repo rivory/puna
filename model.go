@@ -17,12 +17,15 @@ type resource interface {
 
 // Model is a loaded GGUF model. It is safe for concurrent use; create one Chat per conversation.
 type Model struct {
-	m      *cria.Model
-	vocab  *cria.Vocab
-	log    *slog.Logger
-	mu     sync.Mutex
-	open   map[resource]struct{} // chats and pools, closed with the model
-	closed bool
+	m     *cria.Model
+	vocab *cria.Vocab
+	log   *slog.Logger
+	// sampling is used when a call sets none: the model's own recommendation from its
+	// GGUF metadata when present, else the Balanced preset.
+	sampling Sampling
+	mu       sync.Mutex
+	open     map[resource]struct{} // chats and pools, closed with the model
+	closed   bool
 }
 
 // Load loads a local .gguf file.
@@ -46,7 +49,11 @@ func Load(path string, cfg ModelConfig) (*Model, error) {
 		cm.Close()
 		return nil, fmt.Errorf("puna: vocab: %w", err)
 	}
-	return &Model{m: cm, vocab: v, log: log, open: map[resource]struct{}{}}, nil
+	def, ok := samplingFromMeta(cm.Meta)
+	if !ok {
+		def = Balanced
+	}
+	return &Model{m: cm, vocab: v, log: log, sampling: def, open: map[resource]struct{}{}}, nil
 }
 
 // Cria returns the underlying cria model. Unstable escape hatch: its API may change

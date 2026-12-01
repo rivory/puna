@@ -8,11 +8,13 @@ import (
 
 // Chunk is one streamed piece of a response. Text is always valid UTF-8.
 type Chunk struct {
-	Text   string
-	Tokens int    // tokens consumed by this chunk (may be 0 while buffering a partial rune)
-	Done   bool   // final chunk; Usage and FinishReason are set
-	Finish Finish // set when Done
-	Usage  Usage  // set when Done
+	Text string
+	// Reasoning is thinking text, set only when Options.Reasoning is on; Text then holds the answer only.
+	Reasoning string
+	Tokens    int    // tokens consumed by this chunk (may be 0 while buffering a partial rune)
+	Done      bool   // final chunk; Usage and FinishReason are set
+	Finish    Finish // set when Done
+	Usage     Usage  // set when Done
 }
 
 // Finish says why generation stopped.

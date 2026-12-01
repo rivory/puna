@@ -80,7 +80,15 @@ type common struct {
 	grammar string
 	schema  string
 	json    bool
+	stop    multiFlag
+	think   bool
 }
+
+// multiFlag is a flag that can be repeated.
+type multiFlag []string
+
+func (m *multiFlag) String() string     { return strings.Join(*m, ",") }
+func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 
 func (c *common) register(fs *flag.FlagSet) {
 	fs.StringVar(&c.model, "m", os.Getenv("PUNA_MODEL"), "path to a .gguf model (default $PUNA_MODEL)")
@@ -93,6 +101,8 @@ func (c *common) register(fs *flag.FlagSet) {
 	fs.BoolVar(&c.verbose, "v", false, "verbose llama.cpp logging to stderr")
 	fs.StringVar(&c.grammar, "grammar", "", "constrain the output with a GBNF grammar file")
 	fs.StringVar(&c.schema, "schema", "", "constrain the output to a JSON Schema file")
+	fs.Var(&c.stop, "stop", "stop generation at this text (repeatable)")
+	fs.BoolVar(&c.think, "reasoning", false, "split <think>...</think> text from the answer and print it to stderr")
 	fs.BoolVar(&c.json, "force-json", false, "constrain the output to valid JSON")
 }
 
@@ -122,7 +132,7 @@ func (c *common) options() (puna.Options, error) {
 	if c.temp >= 0 {
 		s.Temperature = float32(c.temp)
 	}
-	o := puna.Options{MaxTokens: c.maxTok, Sampling: s}
+	o := puna.Options{MaxTokens: c.maxTok, Sampling: s, Threads: c.threads, Stop: c.stop, Reasoning: c.think}
 	n := 0
 	for _, set := range []bool{c.grammar != "", c.schema != "", c.json} {
 		if set {
@@ -170,6 +180,9 @@ func stream(seq func(func(puna.Chunk, error) bool)) (puna.Chunk, error) {
 		if e != nil {
 			err = e
 			return false
+		}
+		if c.Reasoning != "" {
+			fmt.Fprint(os.Stderr, c.Reasoning)
 		}
 		fmt.Print(c.Text)
 		last = c

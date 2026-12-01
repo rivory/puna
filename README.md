@@ -159,7 +159,16 @@ Zero values select defaults.
 | `Template` / `TemplateFunc` | Override the model's chat template with a name or Jinja string, or with a Go function. |
 | `Options` | Default per-call `Options`: `MaxTokens`, `Sampling`, `Seed`. |
 
-Sampling presets: `puna.Precise`, `puna.Balanced` (default) and `puna.Creative`, or set `Temperature`, `TopK`, `TopP` and `MinP` directly. Set `Options.Seed` for deterministic runs.
+Sampling presets: `puna.Precise`, `puna.Balanced`, `puna.Creative` and `puna.Greedy` (always the most likely token, deterministic; note that a zero `Sampling` means "use the default", so `Sampling{Temperature: 0}` is not greedy), or set `Temperature`, `TopK`, `TopP` and `MinP` directly. With no sampling set, puna uses the model's own recommendation when its GGUF metadata has one (`general.sampling.temp`, `top_k`, `top_p`, `min_p`), else `Balanced`. Set `Options.Seed` for deterministic runs.
+
+More per-call options (`puna.Options`):
+
+| Field | Meaning |
+|---|---|
+| `Stop` | Strings that end generation. The stop text and anything after it are not returned (`FinishStop`); text that might be the start of a stop string is held back until it is clear, so a stop string is never partly emitted. |
+| `Reasoning` | Split `<think>...</think>` text into `Chunk.Reasoning`; `Chunk.Text` then holds only the answer, and reasoning is not kept in the transcript. Off by default (text is returned unchanged). The model must write the opening `<think>` tag itself. |
+| `Threads` | CPU threads for this call; `0` keeps the `Chat`/`Pool` setting. |
+| `MaxTokens`, `Seed` | As above. |
 
 Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadTranscript` (JSON).
 
@@ -175,8 +184,8 @@ Transcripts can be saved and restored with `Chat.SaveTranscript` and `Chat.LoadT
 - [x] KV cache reuse within a session, transcript save/load
 - [x] Context-window policies (`ErrContextFull` / drop oldest)
 - [x] Sampling presets, seeded runs, `ErrBusy` on concurrent use
-- [ ] Defaults from GGUF `general.sampling.*` metadata
-- [ ] Stop sequences, opt-in `<think>` reasoning chunks
+- [x] Defaults from GGUF `general.sampling.*` metadata
+- [x] Stop sequences, opt-in `<think>` reasoning chunks, per-call `Threads`
 - [x] Structured output: raw GBNF and JSON Schema (`Options.Grammar` / `Options.JSONSchema`, package `grammar`)
 - [x] Mid-decode cancellation (cria abort callback)
 - [x] `cmd/puna` demo CLI (`chat`, `run`)
