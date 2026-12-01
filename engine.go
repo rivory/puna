@@ -21,6 +21,9 @@ type engine struct {
 	mem    *cria.Memory
 	nCtx   int
 	cached []cria.Token // tokens currently in the KV cache
+
+	thr, thrBatch       int // default thread counts of the context
+	curThr, curThrBatch int // thread counts currently set
 }
 
 func newEngine(m *Model, nCtx, threads int) (*engine, error) {
@@ -44,7 +47,10 @@ func newEngine(m *Model, nCtx, threads int) (*engine, error) {
 		cctx.Close()
 		return nil, err
 	}
-	return &engine{model: m, ctx: cctx, batch: b, mem: mem, nCtx: int(cctx.NCtx())}, nil
+	e := &engine{model: m, ctx: cctx, batch: b, mem: mem, nCtx: int(cctx.NCtx())}
+	e.thr, e.thrBatch = cctx.NThreads(), cctx.NThreadsBatch()
+	e.curThr, e.curThrBatch = e.thr, e.thrBatch
+	return e, nil
 }
 
 func (e *engine) close() error {
@@ -59,12 +65,22 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 		yield(Chunk{}, ErrEmptyPrompt)
 		return ""
 	}
-	smp, err := newSampler(e.model.vocab, o)
+	smp, err := newSampler(e.model.vocab, e.model.sampling, o)
 	if err != nil {
 		yield(Chunk{}, err)
 		return ""
 	}
 	defer smp.Close()
+
+	// Per-call thread count (back to the context default when 0).
+	thr, thrB := e.thr, e.thrBatch
+	if o.Threads > 0 {
+		thr, thrB = o.Threads, o.Threads
+	}
+	if thr != e.curThr || thrB != e.curThrBatch {
+		e.ctx.SetNThreads(thr, thrB)
+		e.curThr, e.curThrBatch = thr, thrB
+	}
 
 	// Let llama.cpp stop mid-decode (long prompts, slow models) as soon as ctx is cancelled.
 	// Honored on the CPU backend; between tokens the loop below checks ctx as well.
@@ -108,11 +124,12 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 		reply   []byte
 		pending []byte // incomplete UTF-8 tail
 		finish  = FinishLength
-		stopped bool
 	)
-	flush := func(text string, ntok int) bool {
-		reply = append(reply, text...)
-		return yield(Chunk{Text: text, Tokens: ntok}, nil)
+	filter := &outFilter{stops: o.Stop, reasoning: o.Reasoning}
+	// emit sends the filtered pieces; it reports false when the consumer stopped iterating.
+	emit := func(ans, rsn string, ntok int) bool {
+		reply = append(reply, ans...)
+		return yield(Chunk{Text: ans, Reasoning: rsn, Tokens: ntok}, nil)
 	}
 	for o.MaxTokens <= 0 || usage.CompletionTokens < o.MaxTokens {
 		if ctx.Err() != nil {
@@ -126,8 +143,7 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 		tok, err := smp.Sample(e.ctx, -1)
 		if err != nil {
 			yield(Chunk{}, fmt.Errorf("puna: sample: %w", err))
-			stopped = true
-			break
+			return string(reply)
 		}
 		if e.model.vocab.IsEOG(tok) {
 			finish = FinishStop
@@ -144,9 +160,12 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 			text = string(pending[:cut])
 			pending = append(pending[:0], pending[cut:]...)
 		}
-		if !flush(text, 1) {
-			finish = FinishCancelled
-			stopped = true
+		ans, rsn, hit := filter.push(text)
+		if !emit(ans, rsn, 1) {
+			return string(reply) // the consumer stopped iterating: yield must not be called again
+		}
+		if hit {
+			finish = FinishStop
 			break
 		}
 		e.cached = append(e.cached, tok)
@@ -163,20 +182,22 @@ func (e *engine) run(ctx context.Context, start time.Time, toks []cria.Token, o 
 				break
 			}
 			yield(Chunk{}, fmt.Errorf("puna: decode: %w", err))
-			stopped = true
-			break
+			return string(reply)
 		}
 	}
-	if len(pending) > 0 { // flush leftovers as replacement characters
-		reply = append(reply, string(pending)...)
-		if !stopped {
-			yield(Chunk{Text: string(pending)}, nil)
+	if len(pending) > 0 { // leftovers of a cut-off multi-byte character
+		ans, rsn, _ := filter.push(string(pending))
+		if !emit(ans, rsn, 0) {
+			return string(reply)
+		}
+	}
+	if ans, rsn := filter.flush(); ans != "" || rsn != "" {
+		if !emit(ans, rsn, 0) {
+			return string(reply)
 		}
 	}
 	usage.Duration = time.Since(start)
-	if !stopped {
-		yield(Chunk{Done: true, Finish: finish, Usage: usage}, nil)
-	}
+	yield(Chunk{Done: true, Finish: finish, Usage: usage}, nil)
 	return string(reply)
 }
 
@@ -219,7 +240,7 @@ func resolveGrammar(o Options) (string, string, error) {
 
 // newSampler builds the sampler chain: the grammar (if any) first, so it masks tokens before
 // the other samplers choose among the rest.
-func newSampler(vocab *cria.Vocab, o Options) (*cria.Sampler, error) {
+func newSampler(vocab *cria.Vocab, def Sampling, o Options) (*cria.Sampler, error) {
 	gram, root, err := resolveGrammar(o)
 	if err != nil {
 		return nil, err
@@ -240,7 +261,7 @@ func newSampler(vocab *cria.Vocab, o Options) (*cria.Sampler, error) {
 			return nil, err
 		}
 	}
-	if err := buildChain(chain, o.Sampling.orDefault(), o.Seed); err != nil {
+	if err := buildChain(chain, o.Sampling.orDefault(def), o.Seed); err != nil {
 		return nil, err
 	}
 	return chain, nil

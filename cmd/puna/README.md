@@ -162,7 +162,9 @@ Shared by both commands:
 | `-preset NAME` | `balanced` | Sampling preset: `precise`, `balanced`, `creative`. |
 | `-temp T` | preset | Temperature override; `0` selects greedy decoding. |
 | `-seed N` | random | Seed for reproducible output. |
-| `-threads N` | library default | CPU threads for a chat session. Currently has no effect on `run`. |
+| `-threads N` | library default | CPU threads for generation (`chat`, `run` and `bench`). |
+| `-stop TEXT` | none | Stop generation when this text appears; the text is not printed. Repeat the flag for several. |
+| `-reasoning` | off | Split `<think>...</think>` text from the answer: the answer goes to stdout, the thinking to stderr. |
 | `-stats` | off | Print a statistics line to stderr after each reply. |
 | `-v` | off | Show llama.cpp's own log output on stderr (loading details, warnings). |
 | `-schema FILE` | none | Constrain the output to a JSON Schema read from a file (see [structured output](../../README.md#structured-output)). |

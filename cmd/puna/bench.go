@@ -70,7 +70,7 @@ func benchCmd(args []string) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	opts := puna.Options{MaxTokens: *n, Sampling: puna.Sampling{Temperature: 0}}
+	opts := puna.Options{MaxTokens: *n, Sampling: puna.Greedy}
 
 	var tps []float64
 	var ttft []time.Duration

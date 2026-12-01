@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -187,5 +188,72 @@ func TestCancelMidPromptDecode(t *testing.T) {
 	// the chat is still usable afterwards
 	if _, _, err := Collect(c2.Send(context.Background(), "Say hi.")); err != nil {
 		t.Fatalf("chat unusable after cancel: %v", err)
+	}
+}
+
+func TestStopSequenceEndsGeneration(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	seed := uint32(3)
+	full, _, err := Collect(m.Generate(context.Background(), "Count: one, two, three, four, five, six, seven,", Options{MaxTokens: 40, Seed: &seed, Sampling: Greedy}))
+	if err != nil || !strings.Contains(full, "eight") {
+		t.Skipf("model did not continue the count (%q, %v)", full, err)
+	}
+	text, last, err := Collect(m.Generate(context.Background(), "Count: one, two, three, four, five, six, seven,", Options{MaxTokens: 40, Seed: &seed, Sampling: Greedy, Stop: []string{"eight"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, "eight") || strings.Contains(text, "eig") && strings.HasSuffix(text, "eig") {
+		t.Fatalf("stop sequence leaked into the output: %q", text)
+	}
+	if last.Finish != FinishStop || !strings.HasPrefix(full, text) {
+		t.Fatalf("finish %q, text %q is not a prefix of %q", last.Finish, text, full)
+	}
+}
+
+func TestPerCallThreads(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	c, err := m.NewChat(ChatConfig{ContextSize: 512, Options: Options{MaxTokens: 6}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	for _, th := range []int{1, 2, 0} {
+		if _, _, err := Collect(c.Send(context.Background(), "Say hi.", Options{MaxTokens: 6, Threads: th})); err != nil {
+			t.Fatalf("threads=%d: %v", th, err)
+		}
+	}
+	if c.curThr != c.thr {
+		t.Fatalf("threads were not restored to the default: %d vs %d", c.curThr, c.thr)
+	}
+}
+
+// A consumer that stops iterating on the very last (flushed, held-back) text chunk must not
+// make the engine call yield again: Go panics when a range-over-func body is re-entered.
+func TestBreakOnFlushedChunkDoesNotPanic(t *testing.T) {
+	m := testModel(t, "SmolLM2-135M-Instruct-Q4_K_M.gguf")
+	opts := Options{MaxTokens: 6, Sampling: Greedy}
+	full, _, err := Collect(m.Generate(context.Background(), "Count: one, two, three,", opts))
+	if err != nil || len(full) < 2 {
+		t.Skipf("unusable baseline %q (%v)", full, err)
+	}
+	last := full[len(full)-1:]
+	if last[0] >= 0x80 {
+		t.Skip("last byte is not ASCII")
+	}
+	// A stop string that never occurs but starts with the last character: that character is
+	// held back until the end and arrives in a final flushed chunk.
+	opts.Stop = []string{last + "\x01"}
+	sawFlush := false
+	for c, err := range m.Generate(context.Background(), "Count: one, two, three,", opts) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !c.Done && c.Tokens == 0 && c.Text != "" {
+			sawFlush = true
+			break
+		}
+	}
+	if !sawFlush {
+		t.Fatal("expected a flushed chunk with held-back text")
 	}
 }
